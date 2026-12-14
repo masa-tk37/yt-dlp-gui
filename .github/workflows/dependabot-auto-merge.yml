@@ -16,9 +16,47 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@v3
 
-      - name: Auto-merge patch updates
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
-        run: gh pr merge --auto --squash "$PR_URL"
+      # main has no branch protection, so `gh pr merge --auto` cannot be enabled.
+      - name: Merge patch updates
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          # Not the aggregate update-type output: it ignores unclassified entries.
+          if ! jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-patch")' <<<"$DEPS" >/dev/null; then
+            echo "::notice::Skipped: not every dependency is a patch update: $(jq -r 'map("\(.dependencyName) (\(.updateType))") | join(", ")' <<<"$DEPS")"
+            exit 0
+          fi
+
+          mergeable=unknown
+          for attempt in 1 2 3 4 5 6 7; do
+            sleep $(( (attempt - 1) * 10 ))
+            if ! info=$(gh api "repos/$REPO/pulls/$PR_NUMBER" \
+              --jq '"\(.merged) \(.state) \(.head.sha) \(.mergeable)"'); then
+              continue
+            fi
+            read -r merged state head mergeable <<<"$info"
+            if [ "$merged" = true ] || [ "$state" = closed ]; then
+              echo "PR is already merged or closed"
+              exit 0
+            fi
+            if [ "$head" != "$HEAD_SHA" ]; then
+              echo "::notice::Head moved; the run for the new head handles the merge"
+              exit 0
+            fi
+            if [ "$attempt" -lt 7 ] && [ "$mergeable" = true ] &&
+              gh api -X PUT "repos/$REPO/pulls/$PR_NUMBER/merge" \
+                -f merge_method=squash -f sha="$HEAD_SHA"; then
+              exit 0
+            fi
+          done
+
+          if [ "$mergeable" = false ]; then
+            echo "::error::PR #$PR_NUMBER still conflicts with main; comment '@dependabot rebase' or resolve it manually"
+          else
+            echo "::error::Could not merge PR #$PR_NUMBER"
+          fi
+          exit 1

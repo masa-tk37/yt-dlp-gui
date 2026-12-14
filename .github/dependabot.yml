@@ -15,6 +15,11 @@ updates:
       tauri:
         patterns:
           - "@tauri-apps/*"
+      patch:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
 
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
@@ -25,6 +30,11 @@ updates:
         patterns:
           - "tauri"
           - "tauri-build"
+      patch:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
