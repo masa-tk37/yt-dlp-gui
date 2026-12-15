@@ -25,6 +25,12 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
         run: |
+          # The gpui crates pin each other's exact versions, and this job merges without building.
+          if jq -e 'any(.[]; .dependencyName | startswith("gpui"))' <<<"$DEPS" >/dev/null; then
+            echo "::notice::Skipped: gpui updates need a local build before merging"
+            exit 0
+          fi
+
           # Not the aggregate update-type output: it ignores unclassified entries.
           if ! jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-patch")' <<<"$DEPS" >/dev/null; then
             echo "::notice::Skipped: not every dependency is a patch update: $(jq -r 'map("\(.dependencyName) (\(.updateType))") | join(", ")' <<<"$DEPS")"

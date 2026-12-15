@@ -1,35 +1,19 @@
 version: 2
 
 updates:
-  - package-ecosystem: "bun"
+  - package-ecosystem: "cargo"
     directory: "/"
     schedule:
       interval: "weekly"
     groups:
-      react:
+      # gpui-component pins an exact gpui version, so these must move together.
+      gpui:
         patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
-      tauri:
-        patterns:
-          - "@tauri-apps/*"
-      patch:
-        patterns:
-          - "*"
-        update-types:
-          - "patch"
-
-  - package-ecosystem: "cargo"
-    directory: "/src-tauri"
-    schedule:
-      interval: "weekly"
-    groups:
-      tauri:
-        patterns:
-          - "tauri"
-          - "tauri-build"
+          - "gpui"
+          - "gpui_platform"
+          - "gpui-base"
+          - "gpui-component"
+          - "gpui-kit-assets"
       patch:
         patterns:
           - "*"
