@@ -6,7 +6,7 @@ updates:
     schedule:
       interval: "weekly"
     groups:
-      # gpui-component pins an exact gpui version, so these must move together.
+      # gpui-base and gpui-component pin an exact gpui version, so these must move together.
       gpui:
         patterns:
           - "gpui"
@@ -14,10 +14,11 @@ updates:
           - "gpui-base"
           - "gpui-component"
           - "gpui-kit-assets"
-      patch:
+      minor-and-patch:
         patterns:
           - "*"
         update-types:
+          - "minor"
           - "patch"
 
   - package-ecosystem: "github-actions"

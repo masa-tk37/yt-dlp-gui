@@ -1,23 +1,35 @@
-name: Dependabot auto-merge
+name: CI
 
 on: pull_request
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  auto-merge:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # `needs` gates the merge: main has no branch protection to enforce the check.
+  dependabot-merge:
+    needs: check
     runs-on: ubuntu-latest
     if: github.actor == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
 
     steps:
       - name: Fetch Dependabot metadata
         id: meta
         uses: dependabot/fetch-metadata@v3
 
-      # main has no branch protection, so `gh pr merge --auto` cannot be enabled.
-      - name: Merge patch updates
+      - name: Merge minor and patch updates
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -25,15 +37,15 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
         run: |
-          # The gpui crates pin each other's exact versions, and this job merges without building.
+          # The tests do not render, so UI regressions need a manual look.
           if jq -e 'any(.[]; .dependencyName | startswith("gpui"))' <<<"$DEPS" >/dev/null; then
-            echo "::notice::Skipped: gpui updates need a local build before merging"
+            echo "::notice::Skipped: check the UI before merging gpui updates"
             exit 0
           fi
 
           # Not the aggregate update-type output: it ignores unclassified entries.
-          if ! jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-patch")' <<<"$DEPS" >/dev/null; then
-            echo "::notice::Skipped: not every dependency is a patch update: $(jq -r 'map("\(.dependencyName) (\(.updateType))") | join(", ")' <<<"$DEPS")"
+          if ! jq -e 'length > 0 and all(.[]; .updateType | IN("version-update:semver-minor", "version-update:semver-patch"))' <<<"$DEPS" >/dev/null; then
+            echo "::notice::Skipped: not every dependency is a minor or patch update: $(jq -r 'map("\(.dependencyName) (\(.updateType))") | join(", ")' <<<"$DEPS")"
             exit 0
           fi
 

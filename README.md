@@ -73,7 +73,7 @@ cargo fmt --all
 
 ## Tech Stack
 
-- **UI**: GPUI 0.3 + gpui-component 1.0
+- **UI**: GPUI 0.3 + gpui-component 1.1
 - **Async runtime**: Tokio, bridged to GPUI through a progress channel
 - **Process management**: yt-dlp as a child process, stdout JSON parsing
 - **Icons**: [Phosphor Icons](https://phosphoricons.com/) (MIT, `crates/app/assets/icons/LICENSE`)
